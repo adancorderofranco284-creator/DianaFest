@@ -1,0 +1,47 @@
+/* ===== CAPA MÁGICA: menú, transiciones, carta, galería y final ===== */
+body { font-family: Nunito, "Trebuchet MS", sans-serif; }
+h1, h2, .btn, .puerta, .mensaje-final { font-family: "Baloo 2", "Trebuchet MS", sans-serif; }
+.pantalla { justify-content: safe center; }
+.pantalla > * { flex-shrink: 0; }
+#titulo-inicio span { display: inline-block; white-space: pre; animation: letra .9s cubic-bezier(.2,1.6,.4,1) both; }
+@keyframes letra { from { opacity: 0; translate: 0 30px; scale: .4; } }
+#btn-abrir { animation: letra 1s 3s both; }
+.menu { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; max-width: 560px; }
+.puerta { width: 160px; padding: 14px 8px; border-radius: 40px 40px 22px 22px; border: 4px solid #fff; color: #5d3d75; font-weight: 800; font-size: 1rem; background: #ffd6ea; box-shadow: var(--sombra); transition: translate .25s; }
+.puerta:nth-child(2) { background: #cfe9ff; } .puerta:nth-child(3) { background: #e4d9ff; }
+.puerta:nth-child(4) { background: #fff2a8; } .puerta:nth-child(5) { width: 334px; max-width: 100%; }
+.puerta span { display: block; font-size: 2.4rem; }
+.puerta:hover, .puerta:focus-visible { translate: 0 -6px; }
+.puerta:hover span { animation: meneo .7s ease-in-out; }
+@keyframes meneo { 30% { rotate: -14deg; } 65% { rotate: 12deg; scale: 1.15; } }
+.volver { position: fixed; z-index: 10; left: 10px; top: calc(10px + env(safe-area-inset-top)); padding: 9px 18px; border-radius: 99px; background: #fff; color: #7a4fb0; font-weight: 800; box-shadow: var(--sombra); }
+body[data-en="s-inicio"] .volver, body[data-en="s-principal"] .volver { display: none; }
+/* Telón de nubes entre apartados */
+.telon { position: fixed; inset: 0; z-index: 25; pointer-events: none; overflow: hidden; }
+.telon i { position: absolute; width: 90vmax; height: 70vmax; border-radius: 50%; background: radial-gradient(#fff 60%, #f3eaff); translate: -130vw 0; transition: translate .5s ease-in-out; left: 0; }
+.telon i:nth-child(odd) { translate: 130vw 0; }
+.telon i:nth-child(-n+2) { top: -30vmax; } .telon i:nth-child(n+3) { top: 20vh; } .telon i:nth-child(n+5) { top: 65vh; }
+.telon.cubre i { translate: -5vw 0; }
+.pantalla.activa .oso { animation: brinco 1s ease-out both, flotar 6s 1s ease-in-out infinite; }
+@keyframes brinco { from { opacity: 0; translate: 0 90px; } 55% { translate: 0 -24px; } 80% { translate: 0 6px; } }
+/* Disco: gira solo cuando suena la música */
+.disco { width: 210px; aspect-ratio: 1; flex-shrink: 0; border-radius: 50%; display: grid; place-items: center; font-size: 56px; background: radial-gradient(#fff 0 24%, transparent 25%), repeating-radial-gradient(#c7b2ff 0 8px, #ffc2dd 9px 16px); box-shadow: var(--sombra); animation: girar 8s linear infinite paused; }
+body:has(.reproductor.sonando) .disco { animation-play-state: running; }
+@keyframes girar { to { rotate: 360deg; } }
+/* Carta física */
+.papel { font-family: "Patrick Hand", cursive; font-size: 1.2rem; border: 10px solid transparent; background: linear-gradient(#fffaf2,#fffaf2) padding-box, repeating-linear-gradient(45deg,#ffb9d9 0 12px,#fff 12px 18px,#bfe3ff 18px 30px,#fff 30px 36px) border-box; }
+.papel::before { content: "♥ ✦ ♥"; display: block; text-align: center; color: #ff8fc2; }
+/* Galería ampliada */
+.zoom { z-index: 35; }
+.zoom button { position: absolute; top: 50%; width: 48px; height: 48px; border-radius: 50%; background: #fff; color: #7a4fb0; font-size: 24px; }
+.zoom .z-ant { left: 8px; } .zoom .z-sig { right: 8px; }
+.zoom img { animation: letra .45s ease both; }
+/* Gran final */
+.caja-final { background: none; display: grid; justify-items: center; gap: 10px; color: #7a4fb0; position: relative; z-index: 1; }
+.caja-final .regalo, .caja-final .regalo span { display: block; }
+.caja-final.tiembla .regalo { animation: tiembla .35s linear 4; }
+@keyframes tiembla { 25% { rotate: -6deg; } 75% { rotate: 6deg; } }
+#mensaje-final { white-space: pre-line; }
+#s-final:not(.abierta) #mensaje-final, #s-final:not(.abierta) #arco-final, #s-final:not(.abierta) .oso, #s-final:not(.abierta) .lluvia, #s-final.abierta .caja-final { display: none; }
+#s-final.abierta #mensaje-final { animation: letra 1.4s cubic-bezier(.2,1.5,.4,1) both; }
+@media (max-width: 600px) { .puerta { width: calc(50% - 8px); } .menu { width: 100%; } .pantalla { padding-top: 60px; } }

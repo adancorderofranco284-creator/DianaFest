@@ -1,0 +1,131 @@
+/* =====================================================================
+   🎵 REPRODUCTOR FLOTANTE (reproductor.css)
+   Colores pastel y notas animadas. Para cambiar colores, edita aquí.
+   ===================================================================== */
+.reproductor {
+  position: fixed; right: 12px; bottom: 12px; z-index: 30;
+  width: min(330px, calc(100vw - 24px)); padding: 10px 12px 12px; border-radius: 22px;
+  background: rgba(255, 255, 255, .92); box-shadow: 0 10px 26px rgba(120, 80, 160, .2);
+  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+  transform: translateY(170%); transition: transform .6s cubic-bezier(.2, .8, .2, 1);
+}
+.reproductor.show { transform: none; }
+
+/* Cabecera: botón para minimizar y título cuando está pequeño */
+.rep-cabecera { display: flex; align-items: center; gap: 8px; }
+.rep-minimizar {
+  flex: none; width: 28px; height: 28px; border-radius: 50%; background: #fff; color: #8a5fc4;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, .12); font-size: 14px; transition: transform .3s;
+}
+.reproductor.mini .rep-minimizar { transform: rotate(180deg); }
+.rep-titulo-min { display: none; flex: 1; min-width: 0; font-size: .85rem; font-weight: bold; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.reproductor.mini { width: min(270px, calc(100vw - 24px)); padding-bottom: 8px; }
+.reproductor.mini .rep-titulo-min { display: block; }
+.reproductor.mini .portada,
+.reproductor.mini .info > :not(.controles),
+.reproductor.mini .lista { display: none; }
+
+/* Cuerpo: portada e información */
+.rep-cuerpo { display: flex; gap: 12px; margin-top: 6px; }
+.portada {
+  flex: none; width: 64px; height: 64px; border-radius: 18px; overflow: hidden;
+  display: flex; align-items: center; justify-content: center; font-size: 30px;
+  background: linear-gradient(135deg, #ffc9e3, #d9c9ff);
+}
+.portada img { width: 100%; height: 100%; object-fit: cover; }
+.info { flex: 1; min-width: 0; }
+.cancion { font-weight: bold; font-size: .95rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Notas musicales animadas (solo mientras suena) */
+.notas { height: 16px; display: flex; gap: 10px; color: #ff5fa8; margin: 2px 0; }
+.notas span { opacity: 0; }
+.sonando .notas span { animation: nota 1.6s ease-in infinite; }
+.notas span:nth-child(2) { animation-delay: .5s; }
+.notas span:nth-child(3) { animation-delay: 1s; }
+@keyframes nota {
+  0% { opacity: 0; transform: translateY(6px); }
+  50% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(-12px); }
+}
+
+/* Barra de progreso y tiempos */
+.progreso-wrap { display: flex; align-items: center; gap: 6px; font-size: .7rem; }
+.progreso-wrap input { flex: 1; }
+
+/* Botones */
+.controles { display: flex; align-items: center; justify-content: space-between; gap: 4px; margin-top: 4px; }
+.controles button {
+  width: 34px; height: 34px; border-radius: 50%; background: #fff; color: var(--texto);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, .12); font-size: 13px; transition: transform .2s, background .2s;
+}
+.controles button:active { transform: scale(.9); }
+.controles .play { width: 44px; height: 44px; background: #ff8fc2; color: #fff; font-size: 15px; }
+.controles .activo { background: #ffe3f2; box-shadow: 0 0 0 2px #ff8fc2; }
+
+/* Volumen */
+.volumen-wrap { display: flex; align-items: center; gap: 6px; margin-top: 6px; font-size: .9rem; }
+.volumen-wrap input { flex: 1; }
+input[type="range"] { accent-color: #ff5fa8; width: 100%; cursor: pointer; }
+
+/* Lista de reproducción */
+.lista {
+  list-style: none; margin-top: 8px; max-height: 32vh; overflow-y: auto; -webkit-overflow-scrolling: touch;
+  border-top: 2px dashed #e0c8ff; padding-top: 6px;
+}
+.lista li { padding: 8px 10px; border-radius: 12px; cursor: pointer; font-size: .9rem; }
+.lista li:hover { background: #fff0f8; }
+.lista li.actual { background: linear-gradient(90deg, #ffd6ea, #e4d9ff); font-weight: bold; }
+
+/* Mensajes del reproductor */
+.rep-aviso { font-size: .8rem; margin-top: 6px; color: #8a5fc4; }
+
+/* Celulares: ocupa el ancho de la pantalla */
+@media (max-width: 600px) {
+  .reproductor { left: 8px; right: 8px; bottom: 8px; width: auto; }
+  .reproductor.mini { width: auto; }
+  .portada { width: 54px; height: 54px; font-size: 26px; }
+  .lista { max-height: 28vh; }
+}
+
+/* Osito pequeño al lado del reproductor: decorativo, salta mientras suena */
+.rep-icono {
+  position: absolute; left: -34px; top: 14px; width: 46px; height: 46px; pointer-events: none;
+}
+.reproductor.sonando .rep-icono { animation: saltar 1.2s ease-in-out infinite; }
+@keyframes saltar { 50% { translate: 0 -6px; } }
+@media (max-width: 600px) {
+  .rep-icono { left: auto; right: 14px; top: -30px; width: 40px; height: 40px; }
+}
+
+/* Texto sugerido debajo del nombre de la canción */
+.rep-texto { font-size: .78rem; color: #8a5fc4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Tarjeta "ahora suena": aparece arriba a la derecha y se oculta sola */
+.tarjeta {
+  position: fixed; top: 14px; right: 14px; z-index: 40; display: flex; align-items: center; gap: 12px;
+  width: min(320px, calc(100vw - 28px)); padding: 10px 12px; border-radius: 20px;
+  background: rgba(255, 255, 255, .94); box-shadow: 0 10px 26px rgba(120, 80, 160, .22);
+  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+  transform: translateY(-160%); opacity: 0; pointer-events: none;
+  transition: transform .5s cubic-bezier(.2, .8, .2, 1), opacity .5s;
+}
+.tarjeta.visible { transform: none; opacity: 1; }
+.tarjeta-img {
+  flex: none; width: 56px; height: 56px; border-radius: 14px; overflow: hidden;
+  display: flex; align-items: center; justify-content: center; font-size: 26px;
+  background: linear-gradient(135deg, #ffc9e3, #d9c9ff);
+}
+.tarjeta-img img { width: 100%; height: 100%; object-fit: cover; }
+.tarjeta-info { min-width: 0; }
+.tarjeta-titulo { font-weight: bold; font-size: .95rem; color: var(--texto); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tarjeta-texto { font-size: .8rem; color: #8a5fc4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
+@media (max-width: 600px) {
+  .tarjeta { top: 8px; right: 8px; left: 8px; width: auto; }
+}
+
+/* Botones 🖼️ y ✖ para tu imagen de la canción */
+.rep-icon-btn {
+  flex: none; width: 28px; height: 28px; border-radius: 50%; background: #fff; color: #8a5fc4;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, .12); font-size: 13px; line-height: 1;
+}
+.rep-icon-btn:active { transform: scale(.9); }

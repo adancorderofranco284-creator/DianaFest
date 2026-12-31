@@ -1,0 +1,241 @@
+/* ===== ESTILOS GENERALES: la paleta está en :root (cámbiala aquí) ===== */
+:root {
+  --rosa: #ffc9e3; --rosa-f: #ff8fc2; --cielo: #bfe3ff; --lavanda: #d9c9ff;
+  --amarillo: #fff2a8; --texto: #6b4a7d; --sombra: 0 10px 26px rgba(120, 80, 160, .2);
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+[hidden] { display: none !important; }
+html, body { height: 100%; overflow: hidden; }
+body {
+  font-family: "Trebuchet MS", "Segoe UI", system-ui, sans-serif; color: var(--texto);
+  background: linear-gradient(#d8efff, #fde3f2 60%, #ece0ff);
+}
+button { font: inherit; cursor: pointer; border: 0; }
+
+/* ----- Cielo: nubes y estrellas ----- */
+.cielo { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 0; }
+.nube {
+  position: absolute; left: 0; width: 150px; height: 50px; border-radius: 50px; background: #fff;
+  opacity: .9; animation: deriva linear infinite;
+}
+.nube::before, .nube::after { content: ""; position: absolute; background: #fff; border-radius: 50%; }
+.nube::before { width: 64px; height: 64px; left: 20px; top: -28px; }
+.nube::after { width: 84px; height: 84px; left: 66px; top: -40px; }
+@keyframes deriva { from { transform: translateX(-200px); } to { transform: translateX(110vw); } }
+.estrella { position: absolute; color: #fff7b0; text-shadow: 0 0 8px #fff; animation: brillar 2.4s ease-in-out infinite; }
+@keyframes brillar { 50% { opacity: .3; scale: .7; } }
+
+/* ----- Globos: capa global que sube desde abajo ----- */
+.globos { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 1; }
+.globo {
+  position: absolute; bottom: -120px; width: 44px; height: 54px; border-radius: 50% 50% 48% 48%;
+  animation: subir linear infinite;
+}
+.globo::after { content: ""; position: absolute; left: 50%; top: 100%; width: 1px; height: 40px; background: #c9b6e0; }
+@keyframes subir { to { transform: translateY(-125vh); } }
+
+/* ----- Pantallas: cada sección se desvanece y se desliza al entrar ----- */
+.pantalla {
+  position: fixed; inset: 0; z-index: 2; display: flex; flex-direction: column; align-items: center;
+  justify-content: center; gap: 18px; padding: 24px 18px 130px; text-align: center; overflow-y: auto;
+  opacity: 0; pointer-events: none; transform: translateY(24px); transition: opacity .8s ease, transform .8s ease;
+}
+.pantalla.activa { opacity: 1; pointer-events: auto; transform: none; }
+.titulo { font-size: clamp(2rem, 6vw, 3.5rem); color: #ff5fa8; text-shadow: 0 3px 0 #fff; animation: latir 2.6s ease-in-out infinite; }
+@keyframes latir { 50% { scale: 1.05; } }
+.subtitulo { font-size: clamp(1.4rem, 4vw, 2rem); color: #8a5fc4; }
+.mensaje {
+  max-width: 560px; font-size: clamp(1rem, 2.6vw, 1.3rem); line-height: 1.6;
+  background: rgba(255, 255, 255, .75); padding: 14px 22px; border-radius: 24px;
+}
+/* Elementos que aparecen uno por uno */
+.rev { opacity: 0; transform: translateY(20px); transition: opacity .7s, transform .7s; }
+.rev.mostrar { opacity: 1; transform: none; }
+
+/* ----- Botones con corazones y destellos ----- */
+.btn {
+  position: relative; padding: 14px 30px; border-radius: 999px; font-size: 1.1rem; font-weight: bold; color: #fff;
+  background: linear-gradient(135deg, #ff8fc2, #b49cff); box-shadow: 0 7px 0 #e07aae, 0 12px 22px rgba(160, 100, 200, .3);
+  transition: transform .2s;
+}
+.btn:hover { transform: translateY(-3px) scale(1.04); }
+.btn:active { transform: translateY(4px); }
+.btn::before, .btn::after { position: absolute; color: #fff; font-size: .9rem; animation: destello 1.6s ease-in-out infinite; }
+.btn::before { content: "♡"; left: -6px; top: -12px; }
+.btn::after { content: "✦"; right: -4px; bottom: -10px; color: #fff3a0; animation-delay: .8s; }
+@keyframes destello { 50% { opacity: .2; scale: .6; } }
+.btn-pequeno {
+  padding: 10px 22px; border-radius: 999px; background: #fff; color: #8a5fc4; font-weight: bold;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, .08);
+}
+
+/* ----- 2. Bienvenida: regalo y osito ----- */
+.texto-inicio { font-size: clamp(1.3rem, 4vw, 2rem); font-weight: bold; animation: flotar 4s ease-in-out infinite; }
+@keyframes flotar { 50% { translate: 0 -12px; } }
+.regalo { position: relative; width: 150px; height: 140px; animation: flotar 2.4s ease-in-out infinite; }
+.regalo .caja { position: absolute; bottom: 0; left: 15px; width: 120px; height: 90px; border-radius: 12px; background: var(--rosa-f); }
+.regalo .cinta { position: absolute; top: 0; bottom: 0; left: 65px; width: 20px; background: var(--amarillo); }
+.regalo .tapa {
+  position: absolute; top: 34px; left: 5px; width: 140px; height: 30px; border-radius: 10px; background: #ffb3d9;
+  transition: transform .7s ease, opacity .7s;
+}
+.regalo.abierto .tapa { transform: translateY(-80px) rotate(-25deg); opacity: 0; }
+.oso-bienvenida { min-height: 170px; opacity: 0; transition: opacity .8s; }
+.oso-bienvenida.mostrar { opacity: 1; }
+.oso-bienvenida svg { width: 110px; height: 110px; margin: auto; }
+.burbuja { margin: 8px auto 0; max-width: 260px; background: #fff; border-radius: 18px; padding: 8px 14px; }
+
+/* ----- Osinubes: SVG dibujados en script.js ----- */
+svg { display: block; width: 100%; height: 100%; filter: drop-shadow(0 6px 8px rgba(120, 80, 160, .2)); }
+.oso { position: absolute; width: 110px; height: 110px; animation: flotar 6s ease-in-out infinite; }
+
+/* ----- 3. Escena principal: pastel, velas y arcoíris ----- */
+.escena { position: relative; width: min(92vw, 460px); height: 300px; }
+.arcoiris {
+  position: absolute; left: 50%; top: 0; width: 300px; height: 150px; translate: -50% 0;
+  border-radius: 300px 300px 0 0; opacity: .85;
+  box-shadow: inset 0 0 0 10px #ff8fc2, inset 0 0 0 20px #ffe98a, inset 0 0 0 30px #b5e4ff, inset 0 0 0 40px #d2c2ff, inset 0 0 0 50px #c9f5e0;
+}
+.arcoiris.grande { width: min(90vw, 600px); height: min(45vw, 300px); top: auto; bottom: 0; }
+.crecer { animation: crecer 2.2s ease-out both; }
+@keyframes crecer { from { scale: .2; opacity: 0; } }
+.pastel-wrap { position: absolute; left: 0; right: 0; bottom: 24px; margin: auto; width: 220px; animation: flotar 4s ease-in-out infinite; }
+.pastel-wrap.estatico { position: relative; bottom: auto; margin: 70px auto 0; }
+.pastel {
+  position: relative; width: 200px; height: 110px; margin: 0 auto; border-radius: 14px 14px 24px 24px;
+  background: #ffd8ec; box-shadow: inset 0 -14px 0 #ffb9d9;
+}
+.pastel::after {
+  content: ""; position: absolute; left: -30px; right: -30px; bottom: -14px; height: 18px; border-radius: 50%;
+  background: #c7b3ff; z-index: -1;
+}
+.glaseado {
+  position: absolute; top: -8px; left: -6px; right: -6px; height: 36px; border-radius: 40px 40px 12px 12px;
+  background: #fff; box-shadow: inset 0 -6px 0 #ffe9f4;
+}
+.velas { position: absolute; top: -60px; left: 0; right: 0; display: flex; justify-content: space-evenly; padding: 0 20px; }
+.vela {
+  position: relative; width: 12px; height: 44px; border-radius: 4px;
+  background: repeating-linear-gradient(45deg, #fff 0 4px, #ffb3d9 4px 8px); animation: aparecer .5s ease both;
+}
+@keyframes aparecer { from { opacity: 0; transform: translateY(-10px) scale(.5); } }
+.llama {
+  position: absolute; left: 50%; top: -22px; width: 12px; height: 20px; translate: -50% 0;
+  border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%;
+  background: radial-gradient(circle at 50% 70%, #fff8c6, #ffd166 50%, #ff9f43);
+  animation: parpadeo .25s ease-in-out infinite alternate; transition: opacity .3s, scale .3s;
+}
+@keyframes parpadeo { to { scale: .9 1.15; } }
+.vela.apagada .llama { opacity: 0; scale: .2; }
+.humo {
+  position: absolute; left: 0; top: -26px; width: 12px; height: 12px; border-radius: 50%; background: #eee;
+  animation: humo 1.6s ease-out forwards;
+}
+@keyframes humo { from { opacity: .8; } to { opacity: 0; transform: translateY(-70px) scale(2.4); } }
+
+/* ----- 5. Video: marco decorado y animación de entrada ----- */
+.marco-video {
+  position: relative; width: min(92vw, 640px); padding: 14px; border-radius: 28px;
+  background: linear-gradient(135deg, #fff, #ffe1f1 50%, #e4d7ff); box-shadow: var(--sombra);
+}
+.pantalla.activa .marco-video { animation: entrar 1s ease both; }
+@keyframes entrar { from { opacity: 0; scale: .85; transform: rotate(-2deg); } }
+.marco-video video { display: block; width: 100%; aspect-ratio: 16 / 9; border-radius: 18px; background: #2b1f3d; }
+.aviso {
+  position: absolute; inset: 14px; display: flex; align-items: center; justify-content: center; padding: 20px;
+  border-radius: 18px; background: #2b1f3d; color: #fff; font-size: .95rem;
+}
+.deco { position: absolute; color: #fff7b0; font-size: 22px; animation: brillar 2.4s infinite; }
+
+/* ----- 6. Carta: sobre que se abre y papel que se despliega ----- */
+.sobre {
+  position: relative; width: min(84vw, 320px); height: 190px; border-radius: 12px; background: #ffe3f2;
+  box-shadow: var(--sombra); cursor: pointer; transition: opacity .6s, scale .6s;
+}
+.sobre:hover { scale: 1.03; }
+.sobre.abierto { opacity: 0; scale: .9; pointer-events: none; }
+.sobre.gone { display: none; }
+.solapa {
+  position: absolute; top: 0; left: 0; width: 100%; height: 50%; z-index: 2; border-radius: 12px 12px 0 0;
+  background: #ffc2e0; clip-path: polygon(0 0, 100% 0, 50% 100%); transform-origin: top; transition: transform .9s ease;
+}
+.sobre.abierto .solapa { transform: rotateX(180deg); }
+.sello { position: absolute; left: 50%; top: 55%; translate: -50% -50%; z-index: 3; font-size: 28px; animation: latir 1.8s infinite; }
+.papel {
+  position: relative; width: min(88vw, 380px); padding: 30px 24px 22px; text-align: left; background: #fff9f0;
+  border: 3px dotted #ffd1e6; border-radius: 8px 8px 16px 16px; box-shadow: var(--sombra);
+}
+.papel.out { animation: desplegar 1.1s ease both; }
+@keyframes desplegar { from { opacity: 0; transform: translateY(-40px) scaleY(.2); } }
+.papel h2 { text-align: center; color: #ff5fa8; margin-bottom: 10px; font-size: 1.25rem; }
+.papel-oso { position: absolute; top: -34px; right: -14px; width: 70px; height: 70px; }
+.texto-carta p { margin-bottom: 10px; line-height: 1.6; }
+.escribiendo p:last-child::after { content: "▌"; color: #ff5fa8; animation: parp-txt 1s steps(2) infinite; }
+@keyframes parp-txt { 50% { opacity: 0; } }
+.papel .btn-pequeno { display: block; margin: 14px auto 0; }
+
+/* ----- 7. Galería: fotos Polaroid ----- */
+.galeria { display: flex; flex-wrap: wrap; justify-content: center; gap: 22px; max-width: 960px; }
+.polaroid {
+  width: 170px; padding: 10px 10px 14px; border-radius: 6px; background: #fff; box-shadow: 0 8px 18px rgba(120, 80, 160, .2);
+  transform: rotate(var(--r)); transition: transform .4s, box-shadow .4s; animation: flotar 7s ease-in-out infinite;
+}
+.polaroid:hover { transform: rotate(0) scale(1.07); box-shadow: 0 14px 28px rgba(120, 80, 160, .3); }
+.pic {
+  position: relative; height: 150px; display: flex; align-items: center; justify-content: center; overflow: hidden;
+  border-radius: 4px; background: linear-gradient(135deg, #ffe3f2, #e0d4ff); cursor: zoom-in;
+}
+.pic img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.pic-ph { font-size: 38px; opacity: .7; }
+.polaroid input {
+  width: 100%; margin-top: 8px; border: 0; border-bottom: 2px dashed #e0c8ff; background: transparent;
+  text-align: center; font: inherit; color: var(--texto);
+}
+.zoom {
+  position: fixed; inset: 0; z-index: 20; display: none; flex-direction: column; align-items: center; justify-content: center;
+  gap: 12px; padding: 20px; background: rgba(60, 30, 90, .75); cursor: zoom-out;
+}
+.zoom.on { display: flex; }
+.zoom img { max-width: 92vw; max-height: 78vh; border: 8px solid #fff; border-radius: 12px; }
+.zoom p { color: #fff; font-size: 1.1rem; }
+
+/* ----- 8. Oso de la esquina ----- */
+.oso-esquina {
+  position: fixed; left: 6px; bottom: 6px; width: 84px; height: 84px; z-index: 3; pointer-events: none;
+  opacity: 0; transition: opacity 1s; animation: flotar 6s ease-in-out infinite;
+}
+.oso-esquina.mostrar { opacity: 1; }
+
+/* ----- Partículas: confeti, estrellas y corazones (pocas a la vez) ----- */
+.conf {
+  position: fixed; top: -20px; z-index: 9; width: 9px; height: 14px; border-radius: 3px; pointer-events: none;
+  animation: caer-conf linear forwards;
+}
+@keyframes caer-conf { to { transform: translate(var(--x), 110vh) rotate(720deg); } }
+.particula { position: fixed; z-index: 9; pointer-events: none; font-size: 18px; animation: salir 1.2s ease-out forwards; }
+@keyframes salir {
+  from { transform: translate(0, 0); opacity: 1; }
+  to { transform: translate(var(--x), var(--y)) scale(.3); opacity: 0; }
+}
+
+/* ----- 9. Final: lluvia de estrellas y corazones ----- */
+.lluvia { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
+.lluvia span { position: absolute; top: -40px; animation: caer linear infinite; }
+.lluvia .est { color: #fff7b0; text-shadow: 0 0 8px #fff; }
+.lluvia .cor { color: #ff5fa8; }
+@keyframes caer { to { transform: translateY(120vh) rotate(180deg); } }
+.mensaje-final {
+  position: relative; z-index: 1; max-width: 700px; font-size: clamp(1.5rem, 5vw, 2.6rem); font-weight: bold;
+  color: #ff5fa8; text-shadow: 0 3px 0 #fff; background: rgba(255, 255, 255, .6); padding: 16px 22px; border-radius: 24px;
+}
+
+/* ----- Adaptación a celulares ----- */
+@media (max-width: 600px) {
+  .escena { height: 270px; }
+  .oso { width: 88px; height: 88px; }
+}
+
+/* ----- Movimiento reducido: se desactivan animaciones y transiciones ----- */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
