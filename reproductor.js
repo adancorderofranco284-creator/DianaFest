@@ -1,6 +1,6 @@
 /* =====================================================================
    🎵 REPRODUCTOR DE DIANAFEST (reproductor.js)
-   - Lee las canciones de playlist.json (lo genera generar_playlist.py).
+   - Lee las canciones de playlist.js (lo genera generar_playlist.py).
    - Las canciones están en assets/music/ con rutas relativas, así que
      funciona igual en tu PC y en Netlify.
    - Si no hay canciones, suena una melodía incluida.
@@ -8,11 +8,13 @@
 const Reproductor = (() => {
   // ⚙️ AJUSTES: cámbialos solo si mueves carpetas o archivos
   const RUTA_MUSICA = "assets/music/";                  // Carpeta de canciones (relativa)
-  const RUTA_LISTA = "playlist.json";                   // Lista generada por generar_playlist.py
+  const FAVORITA = "Mi canción favorita";               // Canción de bienvenida (sin extensión)
+  const CLAVE_ALEATORIO = "dianafest_aleatorio";        // Aquí se recuerda el modo aleatorio
+  const TIPOS = { mp3: "audio/mpeg", wav: "audio/wav", ogg: "audio/ogg", m4a: "audio/mp4", aac: "audio/aac" };
   const NOTAS = [523, 587, 659, 784, 880, 784, 659, 587]; // Melodía incluida (si no hay canciones)
   const MELODIA_DE_RESPALDO = false;                   // true = suena la melodía si no hay canciones (apagada)
   const MENSAJE_SIN_CANCIONES = "No hay canciones cargadas. Revisa la carpeta assets/music y ejecuta generar_playlist.py.";
-  const NOMBRE_REPETIR = { off: "desactivada", todas: "todas las canciones", una: "una canción" };
+  const NOMBRE_REPETIR = { off: "desactivada", una: "una canción" };
 
   const q = id => document.getElementById(id);
   const audio = q("audio");
@@ -20,12 +22,13 @@ const Reproductor = (() => {
   const esIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
                 (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 
-  let canciones = [];          // Lista cargada desde playlist.json
+  let canciones = [];          // Lista cargada desde playlist.js
   let orden = [];              // Orden de reproducción (cambia con el modo aleatorio)
   let pos = 0;                 // Posición actual dentro de "orden"
   let sonando = false, ducked = false, volumen = .6;
-  let aleatorio = false, repetir = "off";   // repetir: "off" | "todas" | "una"
-  let fallos = 0, listo = false, pedidoPlay = false;
+  let aleatorio = false, repetir = "off";   // repetir: "off" | "una" (la lista siempre vuelve a empezar)
+  let fallos = 0;
+  try { aleatorio = localStorage.getItem(CLAVE_ALEATORIO) === "1"; } catch (e) {}
   let ctxA = null, ganancia = null, timerSint = null, tSint = 0;
 
   const actual = () => canciones[orden[pos]];
@@ -85,15 +88,24 @@ const Reproductor = (() => {
   }
 
   /* ---------- Orden de reproducción ---------- */
-  function construirOrden(indiceActual = 0) {
-    orden = canciones.map((_, i) => i);
-    if (aleatorio) {                                             // Mezcla Fisher-Yates
-      for (let i = orden.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [orden[i], orden[j]] = [orden[j], orden[i]];
-      }
+  function mezclar(a) {                                          // Mezcla Fisher-Yates
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
     }
-    pos = Math.max(0, orden.indexOf(indiceActual));
+    return a;
+  }
+  // En aleatorio, la canción indicada queda primero y el resto se mezcla
+  function construirOrden(indiceActual) {
+    orden = canciones.map((_, i) => i);
+    if (!aleatorio) { pos = indiceActual || 0; return; }
+    if (indiceActual === undefined) mezclar(orden);              // Al entrar: cualquiera
+    else orden = [indiceActual, ...mezclar(orden.filter(i => i !== indiceActual))];
+    pos = 0;
+  }
+  function marcarAleatorio() {
+    q("aleatorio").classList.toggle("activo", aleatorio);
+    q("aleatorio").setAttribute("aria-pressed", aleatorio);
   }
 
   /* ---------- Cargar una canción (sin reproducirla) ---------- */
@@ -142,7 +154,6 @@ const Reproductor = (() => {
   /* ---------- Reproducir y pausar ---------- */
   function reproducir() {
     porVideo = false; q("video").pause();
-    if (!listo) { pedidoPlay = true; return; }                   // Espera a que cargue la lista
     if (!canciones.length) { aviso(MENSAJE_SIN_CANCIONES); return; }
     sonando = true;
     q("reproductor").classList.add("sonando");
@@ -181,10 +192,11 @@ const Reproductor = (() => {
       audio.currentTime = 0;
       return reproducir();
     }
-    const alFinal = dir > 0 && pos === orden.length - 1;
-    if (automatico && alFinal && repetir === "off") {            // Fin de la lista: se detiene al inicio
-      cargarPos(0);
-      return pausar();
+    if (aleatorio && dir > 0 && pos === orden.length - 1 && orden.length > 1) {
+      const anterior = orden[pos];                               // Nueva mezcla sin repetir la última
+      mezclar(orden);
+      if (orden[0] === anterior) orden.push(orden.shift());
+      pos = -1;
     }
     cargarPos(pos + dir);
     if (sonando) reproducir();                                   // Mantiene la música sin cortarla
@@ -250,53 +262,49 @@ const Reproductor = (() => {
   }
 
   /* ---------- Carga de la lista ---------- */
-  // Usa la lista ya leída: aplica el orden, muestra la primera canción y la lista visual.
-  function usarLista(datos) {
-    canciones = ((datos && datos.canciones) || []).filter(c => c && c.archivo);
+  const limpio = s => s.normalize("NFC").trim().toLowerCase();
+  const esFavorita = c => limpio(c.archivo.replace(/\.[^.]+$/, "")) === limpio(FAVORITA);
+  const compatible = c => {
+    const tipo = TIPOS[c.archivo.split(".").pop().toLowerCase()];
+    return !!tipo && audio.canPlayType(tipo) !== "";
+  };
+  function cargarLista() {
+    const datos = window.PLAYLIST_DATA;
+    canciones = ((datos && datos.canciones) || []).filter(c => c && c.archivo && compatible(c));
+    canciones.sort((a, b) => esFavorita(b) - esFavorita(a));     // La favorita va primero
     if (!canciones.length && MELODIA_DE_RESPALDO) {
       canciones = [{ titulo: "Melodía de nubes", archivo: null, portada: null }];
     }
-    listo = true;
+    marcarAleatorio();
     if (!canciones.length) {
       q("titulo-cancion").textContent = "Sin canciones";
       q("rep-titulo-min").textContent = "Sin canciones";
       aviso(MENSAJE_SIN_CANCIONES);
-      renderLista();
       return;
     }
-    construirOrden(0);
-    cargarPos(0);
+    construirOrden();
+    cargarPos(pos);
     renderLista();
-    if (pedidoPlay) { pedidoPlay = false; reproducir(); }
   }
-  // Carga playlist.js con una etiqueta <script>: funciona aunque abras index.html con doble clic
-  function cargarScript(src) {
-    return new Promise((ok, mal) => {
-      const s = document.createElement("script");
-      s.src = src; s.onload = ok; s.onerror = mal;
-      document.head.appendChild(s);
-    });
+
+  /* ---------- Inicio automático (o con el primer toque) ---------- */
+  const GESTOS = ["click", "touchend", "keydown"];
+  const quitarGestos = () => GESTOS.forEach(g => document.removeEventListener(g, primerGesto, true));
+  function primerGesto(e) {
+    quitarGestos();
+    // El botón de inicio y el reproductor ya tienen su propia acción
+    if (sonando || (e.target.closest && e.target.closest("#btn-abrir, #reproductor"))) return;
+    reproducir();
   }
-  async function cargarLista() {
-    // 1) playlist.json: funciona con servidor local y en Netlify
-    try {
-      const res = await fetch(RUTA_LISTA, { cache: "no-store" });
-      if (!res.ok) throw new Error("HTTP " + res.status);
-      return usarLista(await res.json());
-    } catch (e) {
-      // 2) playlist.js: respaldo para abrir index.html con doble clic (el navegador bloquea playlist.json)
-      try {
-        await cargarScript("playlist.js");
-        return usarLista(window.PLAYLIST_DATA);
-      } catch (e2) {
-        listo = true;
-        canciones = [];
-        q("titulo-cancion").textContent = "Sin canciones";
-        q("rep-titulo-min").textContent = "Sin canciones";
-        aviso("No pude cargar tus canciones. Revisa que playlist.js o playlist.json estén junto a index.html.");
-        renderLista();
-      }
-    }
+  function intentarInicio() {
+    GESTOS.forEach(g => document.addEventListener(g, primerGesto, true));
+    if (!canciones.length || esSintetica(actual())) return;
+    const p = audio.play();
+    if (p) p.then(() => {
+      sonando = true;
+      q("reproductor").classList.add("sonando");
+      actualizarPlay();
+    }).catch(() => {});                                          // Bloqueado: se espera el primer toque
   }
 
   /* ---------- Eventos del audio ---------- */
@@ -315,7 +323,7 @@ const Reproductor = (() => {
     if (fallos >= canciones.length) {                            // Ninguna canción funciona
       fallos = 0;
       pausar();
-      aviso("Ninguna canción se pudo reproducir. Revisa assets/music y playlist.json.");
+      aviso("Ninguna canción se pudo reproducir. Revisa assets/music y actualiza la lista.");
       return;
     }
     setTimeout(() => { if (sonando) siguiente(1); }, 1200);      // Si una falla, sigue con la otra
@@ -333,13 +341,13 @@ const Reproductor = (() => {
   });
   q("aleatorio").onclick = () => {                               // Modo aleatorio
     aleatorio = !aleatorio;
+    try { localStorage.setItem(CLAVE_ALEATORIO, aleatorio ? "1" : "0"); } catch (e) {}
     construirOrden(orden[pos]);                                  // Mantiene la canción actual
-    q("aleatorio").classList.toggle("activo", aleatorio);
-    q("aleatorio").setAttribute("aria-pressed", aleatorio);
+    marcarAleatorio();
     marcarLista();
   };
-  q("repetir").onclick = () => {                                 // Ciclo: desactivada → todas → una
-    repetir = { off: "todas", todas: "una", una: "off" }[repetir];
+  q("repetir").onclick = () => {                                 // Repetir la canción actual: sí / no
+    repetir = repetir === "off" ? "una" : "off";
     const b = q("repetir");
     b.textContent = repetir === "una" ? "🔂" : "🔁";
     b.classList.toggle("activo", repetir !== "off");
@@ -447,6 +455,7 @@ const Reproductor = (() => {
   }, 250);
 
   cargarLista();
+  intentarInicio();
 
   // Lo que usa script.js
   return {

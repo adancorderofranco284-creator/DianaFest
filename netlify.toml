@@ -1,0 +1,4 @@
+# Netlify crea la lista de canciones en cada publicación (solo si publicas desde GitHub)
+[build]
+  command = "python3 generar_playlist.py --solo-musica"
+  publish = "."

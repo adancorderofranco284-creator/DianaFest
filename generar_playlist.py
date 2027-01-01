@@ -17,6 +17,8 @@ Reglas:
 """
 import json
 import re
+import sys
+import unicodedata
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parent                 # Carpeta DianaFest
@@ -26,8 +28,10 @@ SALIDA_JS = RAIZ / "playlist.js"                       # Mismo contenido para ab
 
 # Lista de fotos para la galería (assets/images -> fotos.js)
 FOTOS = sorted(p.name for p in (RAIZ / "assets" / "images").glob("*") if p.suffix.lower() in {".jpg", ".jpeg", ".png", ".webp", ".gif"})
-(RAIZ / "fotos.js").write_text("window.FOTOS = " + json.dumps(["assets/images/" + n for n in FOTOS], ensure_ascii=False) + ";\n", encoding="utf-8")
+if "--solo-musica" not in sys.argv:                    # Al publicar no se tocan las fotos
+    (RAIZ / "fotos.js").write_text("window.FOTOS = " + json.dumps(["assets/images/" + n for n in FOTOS], ensure_ascii=False) + ";\n", encoding="utf-8")
 
+FAVORITA = "mi canción favorita"                      # Siempre va primero
 EXT_AUDIO = {".mp3", ".m4a", ".aac", ".wav", ".ogg"}   # Formatos de audio aceptados
 EXT_IMAGEN = {".jpg", ".jpeg", ".png", ".webp"}        # Formatos de portada aceptados
 
@@ -49,21 +53,31 @@ def portada_para(archivo: Path, imagenes: dict):
     return None
 
 
+def orden_natural(p: Path):
+    """La favorita primero; después por nombre (Canción 2 antes que Canción 10)."""
+    nombre = unicodedata.normalize("NFC", p.stem).strip().lower()
+    partes = [(0, int(x), "") if x.isdigit() else (1, 0, x) for x in re.split(r"(\d+)", nombre) if x]
+    return (nombre != FAVORITA, partes)
+
+
 def main():
     CARPETA_MUSICA.mkdir(parents=True, exist_ok=True)
 
     # Títulos que ya editaste a mano: se conservan
     anteriores = {}
+    textos = {}
     if SALIDA.exists():
         try:
             datos = json.loads(SALIDA.read_text(encoding="utf-8"))
             for c in datos.get("canciones", []):
+                if c.get("archivo") and c.get("texto"):
+                    textos[c["archivo"]] = c["texto"]
                 if c.get("archivo") and c.get("titulo"):
                     anteriores[c["archivo"]] = c["titulo"]
         except (json.JSONDecodeError, OSError):
             print("Aviso: playlist.json anterior no se pudo leer; se creará de nuevo.")
 
-    archivos = sorted(CARPETA_MUSICA.iterdir(), key=lambda p: p.name.lower())
+    archivos = sorted(CARPETA_MUSICA.iterdir(), key=orden_natural)
     imagenes = {p.name.lower(): p.name for p in archivos
                 if p.is_file() and p.suffix.lower() in EXT_IMAGEN}
 
@@ -77,6 +91,8 @@ def main():
             "archivo": archivo.name,              # Nombre real, con espacios y símbolos
             "portada": portada,                   # Nombre de la imagen o null
         })
+        if archivo.name in textos:
+            canciones[-1]["texto"] = textos[archivo.name]
 
     datos = {"canciones": canciones}
     SALIDA.write_text(json.dumps(datos, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
