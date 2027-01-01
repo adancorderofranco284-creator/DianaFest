@@ -27,7 +27,7 @@ SALIDA = RAIZ / "playlist.json"                        # Archivo que lee el repr
 SALIDA_JS = RAIZ / "playlist.js"                       # Mismo contenido para abrir index.html con doble clic
 
 # Lista de fotos para la galería (assets/images -> fotos.js)
-FOTOS = sorted(p.name for p in (RAIZ / "assets" / "images").glob("*") if p.suffix.lower() in {".jpg", ".jpeg", ".png", ".webp", ".gif"})
+FOTOS = sorted(p.name for p in (RAIZ / "assets" / "images").glob("*") if p.suffix.lower() in {".jpg", ".jpeg", ".png", ".webp", ".gif"} and not p.stem.lower().startswith("music-logo"))
 if "--solo-musica" not in sys.argv:                    # Al publicar no se tocan las fotos
     (RAIZ / "fotos.js").write_text("window.FOTOS = " + json.dumps(["assets/images/" + n for n in FOTOS], ensure_ascii=False) + ";\n", encoding="utf-8")
 

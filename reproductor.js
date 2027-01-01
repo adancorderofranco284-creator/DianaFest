@@ -27,7 +27,18 @@ const Reproductor = (() => {
   let pos = 0;                 // Posición actual dentro de "orden"
   let sonando = false, ducked = false, volumen = .6;
   let aleatorio = false, repetir = "off";   // repetir: "off" | "una" (la lista siempre vuelve a empezar)
-  let fallos = 0;
+  let fallos = 0, pendiente = 0, guardado = 0, arrastrando = false, tError = null, idVol = null;
+  const RECORDAR = true;   // Al recargar sigue la misma canción (en una visita nueva empieza la favorita)
+  const CLAVE_ESTADO = "dianafest_estado", CLAVE_VOLUMEN = "dianafest_volumen";
+  const LOGOS = ["assets/images/music-logo-1.png", "assets/images/music-logo-2.png"];
+  const rotas = new Set();
+  const listos = [false, false];
+  let turno = 0, cancionLogo = null;                             // Empieza con la primera imagen
+  // Si falta una de las dos, se usa la que exista
+  const logoActual = () => listos[turno] ? LOGOS[turno] : listos[1 - turno] ? LOGOS[1 - turno] : null;
+  const barra = q("progreso"), vol = q("volumen");
+  const pintar = el => el.style.setProperty("--p", el.value / el.max * 100 + "%");
+  const ico = (d, lleno) => `<svg viewBox="0 0 24 24" aria-hidden="true" fill="${lleno ? "currentColor" : "none"}" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;
   try { aleatorio = localStorage.getItem(CLAVE_ALEATORIO) === "1"; } catch (e) {}
   let ctxA = null, ganancia = null, timerSint = null, tSint = 0;
 
@@ -69,6 +80,7 @@ const Reproductor = (() => {
   const urlPortada = c => {
     const propia = imagenesPropias()[c.archivo];
     if (propia) return propia;                          // Tu imagen tiene prioridad
+    if (logoActual()) return logoActual();              // Logos para todos
     return c.portada ? RUTA_MUSICA + encodeURIComponent(c.portada) : null;
   };
   // Actualiza la imagen en el reproductor y en la tarjeta
@@ -112,6 +124,7 @@ const Reproductor = (() => {
   function cargarPos(p) {
     pos = (p + orden.length) % orden.length;
     const c = actual();
+    clearTimeout(tError); pendiente = 0; arrastrando = false;
     audio.pause(); pararSint();
     if (esSintetica(c)) audio.removeAttribute("src");
     else audio.src = urlAudio(c);                                // Solo rutas de la lista: sin 404
@@ -120,20 +133,56 @@ const Reproductor = (() => {
     q("rep-texto").textContent = c.texto || "";
     q("rep-texto").hidden = !c.texto;
     q("rep-quitar-img").hidden = !imagenesPropias()[c.archivo];
+    if (cancionLogo !== null && c.archivo !== cancionLogo) turno = 1 - turno;   // Solo al cambiar de canción
+    cancionLogo = c.archivo;
     ponerPortada(c);
     q("progreso").value = 0;
     q("tiempo-actual").textContent = "0:00";
     q("tiempo-total").textContent = "0:00";
-    marcarLista();
+    pintar(barra); marcarLista(); guardarEstado();
+    const titulo = c.titulo || c.archivo;
+    q("titulo-cancion").title = titulo;
+    if (q("titulo-cancion").animate) q("titulo-cancion").animate([{ opacity: 0, transform: "translateY(8px)" }, { opacity: 1, transform: "none" }], 300);
+    if ("mediaSession" in navigator) navigator.mediaSession.metadata = new MediaMetadata({ title: titulo, artist: "DianaFest", artwork: logoActual() ? [{ src: logoActual() }] : [] });
+  }
+  function guardarEstado() {
+    const c = actual();
+    if (!RECORDAR || !c) return;
+    try { sessionStorage.setItem(CLAVE_ESTADO, JSON.stringify({ a: c.archivo, t: pendiente || audio.currentTime || 0 })); } catch (e) {}
+  }
+  function fallo() {                                             // Archivo que no se puede reproducir
+    if (!sonando) return;
+    rotas.add(actual().archivo); marcarLista();
+    if (canciones.every(c => rotas.has(c.archivo))) { pausar(); aviso("Ninguna canción se pudo reproducir. Revisa assets/music."); return; }
+    aviso(`No se pudo reproducir "${actual().titulo || actual().archivo}". Paso a la siguiente.`);
+    clearTimeout(tError);
+    tError = setTimeout(() => { if (sonando) siguiente(1); }, 1200);
   }
   function ponerPortada(c, cont = q("portada")) {
-    const u = urlPortada(c);
-    cont.textContent = "🎵";
-    if (!u) return;
+    const u = urlPortada(c) || "";
+    if (cont.dataset.url === u && (!u || cont.querySelector("img"))) return;   // Sin parpadeos
+    cont.dataset.url = u;
+    if (!u) { cont.textContent = "🎵"; return; }
     const img = new Image();
-    img.alt = "Portada del álbum";
-    img.onload = () => { cont.textContent = ""; cont.appendChild(img); };
-    img.onerror = () => { cont.textContent = "🎵"; };        // Si la portada falla, se queda la nota
+    img.alt = "Imagen del reproductor";
+    img.onerror = () => { if (cont.dataset.url === u) cont.textContent = "🎵"; };
+    img.onload = () => {
+      if (cont.dataset.url !== u) return;                        // Ya se cambió otra vez
+      const viejas = [...cont.querySelectorAll("img")];
+      if (!viejas.length) cont.textContent = "";
+      cont.appendChild(img);
+      // Pantalla bloqueada o movimiento reducido: cambio directo
+      if (!img.animate || document.hidden || matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        viejas.forEach(v => v.remove());
+        return;
+      }
+      const ritmo = { duration: 500, easing: "ease-in-out" };
+      img.animate([{ opacity: 0, transform: "translateX(40%) scale(.75) rotate(10deg)" }, { opacity: 1, transform: "none" }], ritmo);
+      viejas.forEach(v => {
+        v.animate([{ opacity: 1, transform: "none" }, { opacity: 0, transform: "translateX(-40%) scale(.75) rotate(-10deg)" }],
+          { ...ritmo, fill: "forwards" }).onfinish = () => v.remove();
+      });
+    };
     img.src = u;
   }
 
@@ -165,6 +214,7 @@ const Reproductor = (() => {
     if (p) p.catch(err => {
       // En celulares el navegador exige un toque: se pausa y se pide tocar ▶
       if (err && err.name === "NotAllowedError") { pausar(); aviso("Toca ▶ para escuchar la música 🎶"); }
+      else if (err && err.name === "NotSupportedError") fallo();
     });
   }
   function pausar() {
@@ -181,7 +231,7 @@ const Reproductor = (() => {
 
   function actualizarPlay() {
     const b = q("play");
-    b.textContent = sonando ? "❚❚" : "▶";
+    b.innerHTML = ico(sonando ? "M6 5h4v14H6zM14 5h4v14h-4z" : "M8 5v14l11-7z", true);
     b.setAttribute("aria-label", sonando ? "Pausar" : "Reproducir");
   }
 
@@ -234,11 +284,12 @@ const Reproductor = (() => {
     if (!sonando) reproducir();
     const ini = volumen;
     let t = 0;
-    const id = setInterval(() => {
+    clearInterval(idVol);
+    const id = idVol = setInterval(() => {
       t += .1;
       volumen = ini + (.9 - ini) * Math.min(t / 3, 1);
       q("volumen").value = volumen;
-      aplicarVolumen();
+      aplicarVolumen(); pintar(vol);
       if (t >= 3) clearInterval(id);
     }, 100);
   }
@@ -251,14 +302,19 @@ const Reproductor = (() => {
       const li = document.createElement("li");
       li.textContent = `${i + 1}. ${c.titulo || c.archivo}`;   // textContent: nombres seguros
       li.dataset.i = i;
-      li.onclick = () => { cargarPos(orden.indexOf(i)); reproducir(); };
+      li.tabIndex = 0;
+      li.onclick = () => { if (orden[pos] !== i) cargarPos(orden.indexOf(i)); reproducir(); };
+      li.onkeydown = e => { if (e.key === "Enter") li.click(); };
       ul.appendChild(li);
     });
     marcarLista();
   }
   function marcarLista() {
     const cur = orden[pos];
-    q("lista").querySelectorAll("li").forEach(li => li.classList.toggle("actual", +li.dataset.i === cur));
+    q("lista").querySelectorAll("li").forEach(li => {
+      li.classList.toggle("actual", +li.dataset.i === cur);
+      li.classList.toggle("rota", rotas.has(canciones[+li.dataset.i].archivo));
+    });
   }
 
   /* ---------- Carga de la lista ---------- */
@@ -282,8 +338,13 @@ const Reproductor = (() => {
       aviso(MENSAJE_SIN_CANCIONES);
       return;
     }
-    construirOrden();
+    let est = null;
+    try { if (RECORDAR) est = JSON.parse(sessionStorage.getItem(CLAVE_ESTADO)); } catch (e) {}
+    const i = est ? canciones.findIndex(c => c.archivo === est.a) : -1;
+    construirOrden(i < 0 ? undefined : i);
+    audio.preload = "metadata";                                  // Solo datos de la canción actual
     cargarPos(pos);
+    if (i >= 0) pendiente = +est.t || 0;
     renderLista();
   }
 
@@ -308,37 +369,63 @@ const Reproductor = (() => {
   }
 
   /* ---------- Eventos del audio ---------- */
-  audio.addEventListener("playing", () => { fallos = 0; aviso(""); });
+  function estado(on) {
+    sonando = on;
+    q("reproductor").classList.toggle("sonando", on);
+    actualizarPlay();
+  }
+  audio.addEventListener("play", () => { q("video").pause(); estado(true); });
+  audio.addEventListener("pause", () => {                        // También si se pausa desde fuera
+    if (audio.paused && !audio.ended) { estado(false); guardarEstado(); }
+  });
+  audio.addEventListener("playing", () => { fallos = 0; rotas.delete(actual().archivo); aviso(""); marcarLista(); });
   audio.addEventListener("timeupdate", () => {
-    if (!audio.duration) return;
-    q("progreso").value = audio.currentTime / audio.duration * 100;
+    if (!audio.duration || pendiente || arrastrando) return;
+    barra.value = audio.currentTime / audio.duration * 100; pintar(barra);
     q("tiempo-actual").textContent = fmt(audio.currentTime);
+    if (Date.now() - guardado > 3000) { guardado = Date.now(); guardarEstado(); }
   });
-  audio.addEventListener("loadedmetadata", () => { q("tiempo-total").textContent = fmt(audio.duration); });
+  audio.addEventListener("loadedmetadata", () => {
+    q("tiempo-total").textContent = fmt(audio.duration);
+    const t = pendiente; pendiente = 0;
+    if (t && t < audio.duration - 2) audio.currentTime = t;
+  });
   audio.addEventListener("ended", () => siguiente(1, true));     // Reproducción automática
-  audio.addEventListener("error", () => {
-    if (esSintetica(actual()) || !sonando) return;
-    fallos++;
-    aviso(`No se pudo reproducir "${actual().titulo || actual().archivo}". Paso a la siguiente.`);
-    if (fallos >= canciones.length) {                            // Ninguna canción funciona
-      fallos = 0;
-      pausar();
-      aviso("Ninguna canción se pudo reproducir. Revisa assets/music y actualiza la lista.");
-      return;
-    }
-    setTimeout(() => { if (sonando) siguiente(1); }, 1200);      // Si una falla, sigue con la otra
-  });
+  audio.addEventListener("error", fallo);
+  addEventListener("pagehide", guardarEstado);
 
   /* ---------- Controles ---------- */
+  const anterior = () => {                                       // Pasados 3 s, reinicia la canción
+    if (audio.currentTime > 3) audio.currentTime = 0; else siguiente(-1);
+  };
   q("play").onclick = () => sonando ? pausar() : reproducir();
   q("sig").onclick = () => siguiente(1);
-  q("ant").onclick = () => siguiente(-1);
-  q("volumen").addEventListener("input", e => { volumen = +e.target.value; aplicarVolumen(); });
-  q("progreso").addEventListener("input", e => {                // Barra de progreso interactiva
-    const p = +e.target.value;
-    if (esSintetica(actual())) tSint = p / 100 * 60;
-    else if (audio.duration) audio.currentTime = p / 100 * audio.duration;
+  q("ant").onclick = anterior;
+  try { const v = parseFloat(localStorage.getItem(CLAVE_VOLUMEN)); if (v >= 0 && v <= 1) volumen = v; } catch (e) {}
+  vol.value = volumen; aplicarVolumen(); pintar(vol); pintar(barra);
+  vol.addEventListener("input", () => {
+    clearInterval(idVol); volumen = +vol.value; aplicarVolumen(); pintar(vol);
+    try { localStorage.setItem(CLAVE_VOLUMEN, volumen); } catch (e) {}
   });
+  barra.step = "0.1";
+  barra.addEventListener("input", () => {                        // Mientras arrastras solo se ve el tiempo
+    arrastrando = true; pintar(barra);
+    if (audio.duration) q("tiempo-actual").textContent = fmt(barra.value / 100 * audio.duration);
+  });
+  barra.addEventListener("change", () => {                       // Al soltar, salta
+    arrastrando = false;
+    if (isFinite(audio.duration)) { pendiente = 0; audio.currentTime = barra.value / 100 * audio.duration; }
+    else { barra.value = 0; pintar(barra); }
+  });
+  q("ant").innerHTML = ico("M6 5h2v14H6zM19 5v14L9 12z", true);
+  q("sig").innerHTML = ico("M16 5h2v14h-2zM5 5l10 7-10 7z", true);
+  q("aleatorio").innerHTML = ico("M3 7h3c5 0 6 10 11 10h4M3 17h3c5 0 6-10 11-10h4M18 4l3 3-3 3M18 14l3 3-3 3");
+  q("repetir").innerHTML = ico("M17 3l3 3-3 3M4 11V9a3 3 0 013-3h13M7 21l-3-3 3-3M20 13v2a3 3 0 01-3 3H4");
+  q("lista-btn").innerHTML = ico("M4 6h16M4 12h16M4 18h16");
+  actualizarPlay();
+  document.querySelector(".notas").insertAdjacentHTML("beforeend", "<i></i><i></i><i></i><i></i><i></i>");
+  if ("mediaSession" in navigator) [["play", reproducir], ["pause", pausar], ["previoustrack", anterior], ["nexttrack", () => siguiente(1)]]
+    .forEach(([a, f]) => { try { navigator.mediaSession.setActionHandler(a, f); } catch (e) {} });
   q("aleatorio").onclick = () => {                               // Modo aleatorio
     aleatorio = !aleatorio;
     try { localStorage.setItem(CLAVE_ALEATORIO, aleatorio ? "1" : "0"); } catch (e) {}
@@ -349,21 +436,28 @@ const Reproductor = (() => {
   q("repetir").onclick = () => {                                 // Repetir la canción actual: sí / no
     repetir = repetir === "off" ? "una" : "off";
     const b = q("repetir");
-    b.textContent = repetir === "una" ? "🔂" : "🔁";
+    b.classList.toggle("una", repetir === "una");
     b.classList.toggle("activo", repetir !== "off");
     b.setAttribute("aria-label", "Repetir: " + NOMBRE_REPETIR[repetir]);
   };
-  q("lista-btn").onclick = () => {                               // Mostrar u ocultar la lista
-    const ul = q("lista"), mostrar = ul.hidden;
-    ul.hidden = !mostrar;
-    q("lista-btn").setAttribute("aria-expanded", mostrar);
-    q("lista-btn").classList.toggle("activo", mostrar);
-  };
+  function verLista(ver) {
+    const ul = q("lista"), b = q("lista-btn");
+    b.setAttribute("aria-expanded", ver); b.classList.toggle("activo", ver);
+    if (ver) {
+      ul.hidden = false;
+      const li = ul.querySelector(".actual");
+      if (li) ul.scrollTop = li.offsetTop - ul.offsetTop - 40;
+    } else if (ul.animate && !ul.hidden) {
+      ul.animate([{ opacity: 1 }, { opacity: 0, transform: "translateY(8px)" }], 180)
+        .onfinish = () => { if (b.getAttribute("aria-expanded") === "false") ul.hidden = true; };
+    } else ul.hidden = true;
+  }
+  q("lista-btn").onclick = () => verLista(q("lista-btn").getAttribute("aria-expanded") !== "true");
   q("rep-minimizar").onclick = () => {                           // Minimizar sin detener la música
     const mini = q("reproductor").classList.toggle("mini");
     q("rep-minimizar").setAttribute("aria-expanded", !mini);
     q("rep-minimizar").setAttribute("aria-label", mini ? "Expandir reproductor" : "Minimizar reproductor");
-    if (mini) q("lista").hidden = true;
+    if (mini) verLista(false);
   };
   if (esIOS) q("volumen-wrap").hidden = true;
 
@@ -453,6 +547,14 @@ const Reproductor = (() => {
     q("progreso").value = tSint / 60 * 100;
     q("tiempo-actual").textContent = fmt(tSint);
   }, 250);
+
+  // Carga las dos imágenes una sola vez y después muestra la que toca
+  Promise.all(LOGOS.map((src, i) => new Promise(fin => {
+    const im = new Image();
+    im.onload = () => { listos[i] = true; fin(); };
+    im.onerror = fin;
+    im.src = src;
+  }))).then(() => { if (actual()) ponerPortada(actual()); });
 
   cargarLista();
   intentarInicio();
